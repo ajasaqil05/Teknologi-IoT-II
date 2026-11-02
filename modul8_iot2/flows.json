@@ -1,0 +1,263 @@
+[
+    {
+        "id": "6521279971269269",
+        "type": "tab",
+        "label": "Flow 1",
+        "disabled": false,
+        "info": "",
+        "env": []
+    },
+    {
+        "id": "d56336adf5f550ee",
+        "type": "mqtt in",
+        "z": "6521279971269269",
+        "name": "",
+        "topic": "kampus/labiot/telemetri",
+        "qos": "2",
+        "datatype": "json",
+        "broker": "42a71cea432f1789",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 100,
+        "y": 60,
+        "wires": [
+            [
+                "30683d9a72286a0c",
+                "25ce33005b7461a0",
+                "a2a7918deca8384f"
+            ]
+        ]
+    },
+    {
+        "id": "30683d9a72286a0c",
+        "type": "debug",
+        "z": "6521279971269269",
+        "name": "debug 1",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "false",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 160,
+        "y": 140,
+        "wires": []
+    },
+    {
+        "id": "25ce33005b7461a0",
+        "type": "switch",
+        "z": "6521279971269269",
+        "name": "",
+        "property": "payload.suhu",
+        "propertyType": "msg",
+        "rules": [
+            {
+                "t": "gt",
+                "v": "31",
+                "vt": "str"
+            },
+            {
+                "t": "lte",
+                "v": "31",
+                "vt": "str"
+            }
+        ],
+        "checkall": "true",
+        "repair": false,
+        "outputs": 2,
+        "x": 290,
+        "y": 60,
+        "wires": [
+            [
+                "49fdb493925405d4"
+            ],
+            [
+                "ac6a65e4c16b9689"
+            ]
+        ]
+    },
+    {
+        "id": "49fdb493925405d4",
+        "type": "change",
+        "z": "6521279971269269",
+        "name": "Nyalakan LED Indikator",
+        "rules": [
+            {
+                "t": "set",
+                "p": "payload",
+                "pt": "msg",
+                "to": "{\"led\":1}",
+                "tot": "json"
+            }
+        ],
+        "action": "",
+        "property": "",
+        "from": "",
+        "to": "",
+        "reg": false,
+        "x": 490,
+        "y": 20,
+        "wires": [
+            [
+                "5ed34bad308b7f81"
+            ]
+        ]
+    },
+    {
+        "id": "ac6a65e4c16b9689",
+        "type": "change",
+        "z": "6521279971269269",
+        "name": "Padamkan LED Indikator",
+        "rules": [
+            {
+                "t": "set",
+                "p": "payload",
+                "pt": "msg",
+                "to": "{\"led\":0}",
+                "tot": "json"
+            }
+        ],
+        "action": "",
+        "property": "",
+        "from": "",
+        "to": "",
+        "reg": false,
+        "x": 490,
+        "y": 100,
+        "wires": [
+            [
+                "5ed34bad308b7f81"
+            ]
+        ]
+    },
+    {
+        "id": "5ed34bad308b7f81",
+        "type": "mqtt out",
+        "z": "6521279971269269",
+        "name": "",
+        "topic": "kampus/labiot/kendali",
+        "qos": "1",
+        "retain": "false",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "42a71cea432f1789",
+        "x": 720,
+        "y": 60,
+        "wires": []
+    },
+    {
+        "id": "a2a7918deca8384f",
+        "type": "function",
+        "z": "6521279971269269",
+        "name": "Format Data InfluxDB",
+        "func": "// ==============================================================================\n// TRANSFORMASI DATA TELEMETRI JSON KE STRUKTUR INFLUXDB V2\n// ==============================================================================\n// Format baku node-red-contrib-influxdb v2 Out adalah Array dengan 2 Elemen:\n// Element 0: Objek FIELDS (Metrik numerik/teks yang diukur, tidak diindeks)\n// Element 1: Objek TAGS (Metadata kontekstual string yang diindeks secara cepat)\n// ==============================================================================\n\nlet data = msg.payload;\n\n// Validasi & Konversi Tipe Data Numerik Aman\nlet suhu       = parseFloat(data.suhu);\nlet kelembapan = parseFloat(data.kelembapan);\nlet status_led = parseInt(data.status_led);\n\n// Perlindungan terhadap nilai rusak (NaN / Not-a-Number)\nif (isNaN(suhu)) suhu = 0.0;\nif (isNaN(kelembapan)) kelembapan = 0.0;\nif (isNaN(status_led)) status_led = 0;\n\n// Pembentukan Array Dua Elemen untuk InfluxDB Line Protocol\nmsg.payload = [\n    // [0] FIELD SET (Data Pengukuran Fisik)\n    {\n        suhu: suhu,\n        kelembapan: kelembapan,\n        status_led: status_led\n    },\n    // [1] TAG SET (Metadata Kontekstual untuk Pengindeksan & Filter Cepat)\n    {\n        node_id: data.node_id || \"ESP8266_Local_Node01\",\n        lokasi: \"Laboratorium IoT\",\n        zona: data.zona || \"Zona-A\"\n    }\n];\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 380,
+        "y": 140,
+        "wires": [
+            [
+                "6b05da6369a623a1",
+                "509ef2a2c6748830"
+            ]
+        ]
+    },
+    {
+        "id": "6b05da6369a623a1",
+        "type": "influxdb out",
+        "z": "6521279971269269",
+        "influxdb": "5c3bf6f784d85a97",
+        "name": "Simpan ke InfluxDB",
+        "measurement": "sensor_lingkungan",
+        "precision": "",
+        "retentionPolicy": "",
+        "database": "database",
+        "precisionV18FluxV20": "ms",
+        "retentionPolicyV18Flux": "",
+        "org": "my-org",
+        "bucket": "my-bucket",
+        "x": 470,
+        "y": 240,
+        "wires": []
+    },
+    {
+        "id": "509ef2a2c6748830",
+        "type": "debug",
+        "z": "6521279971269269",
+        "name": "debug 2",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "false",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 680,
+        "y": 240,
+        "wires": []
+    },
+    {
+        "id": "42a71cea432f1789",
+        "type": "mqtt-broker",
+        "name": "Mosquitto Local",
+        "broker": "mqtt",
+        "port": 1883,
+        "clientid": "",
+        "autoConnect": true,
+        "usetls": false,
+        "protocolVersion": 4,
+        "keepalive": 60,
+        "cleansession": true,
+        "autoUnsubscribe": true,
+        "birthTopic": "",
+        "birthQos": "0",
+        "birthRetain": "false",
+        "birthPayload": "",
+        "birthMsg": {},
+        "closeTopic": "",
+        "closeQos": "0",
+        "closeRetain": "false",
+        "closePayload": "",
+        "closeMsg": {},
+        "willTopic": "",
+        "willQos": "0",
+        "willRetain": "false",
+        "willPayload": "",
+        "willMsg": {},
+        "userProps": "",
+        "sessionExpiry": ""
+    },
+    {
+        "id": "5c3bf6f784d85a97",
+        "type": "influxdb",
+        "hostname": "127.0.0.1",
+        "port": 8086,
+        "protocol": "http",
+        "database": "database",
+        "name": "",
+        "usetls": false,
+        "tls": "",
+        "influxdbVersion": "2.0",
+        "url": "http://influxdb:8086",
+        "timeout": 10,
+        "rejectUnauthorized": true
+    },
+    {
+        "id": "f001593e012620f6",
+        "type": "global-config",
+        "env": [],
+        "modules": {
+            "node-red-contrib-influxdb": "0.7.0"
+        }
+    }
+]
